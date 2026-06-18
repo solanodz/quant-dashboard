@@ -123,7 +123,7 @@ export default async function Dashboard() {
 
       <div className="mt-8 text-center">
         <p className="text-white/30 text-sm">
-          Signals update when Quant runs analysis. Last update: {new Date().toLocaleDateString('es-AR')}
+          Signals update every 5 minutes. Last update: {new Date().toLocaleDateString('es-AR')} {new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}
         </p>
       </div>
     </div>
