@@ -1,0 +1,89 @@
+{
+  "rules": {
+    "single_active_feature": true,
+    "passing_requires_evidence": true,
+    "do_not_skip_verification": true
+  },
+  "features": [
+    {
+      "id": "supabase-schema",
+      "priority": 1,
+      "area": "infra",
+      "title": "Create Supabase schema for signals and market data",
+      "user_visible_behavior": "Database tables exist and are accessible via Supabase API",
+      "status": "in_progress",
+      "verification": [
+        "Check Supabase dashboard for 'signals' and 'market_data' tables",
+        "Run: SELECT * FROM signals LIMIT 1",
+        "Run: SELECT * FROM market_data LIMIT 1"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "nextjs-setup",
+      "priority": 2,
+      "area": "frontend",
+      "title": "Set up Next.js 16 project with TypeScript and Tailwind",
+      "user_visible_behavior": "Next.js app runs on localhost:3000 with basic layout",
+      "status": "not_started",
+      "verification": [
+        "Run npm run dev",
+        "Open http://localhost:3000",
+        "Verify page loads without errors"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "supabase-client",
+      "priority": 3,
+      "area": "backend",
+      "title": "Configure Supabase client with environment variables",
+      "user_visible_behavior": "Dashboard can query signals from Supabase",
+      "status": "not_started",
+      "verification": [
+        "npm run dev succeeds",
+        "API route /api/signals returns data"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "dashboard-ui",
+      "priority": 4,
+      "area": "frontend",
+      "title": "Build dashboard UI showing signals and market data",
+      "user_visible_behavior": "Dashboard displays cards for each ticker with price, signal, conviction",
+      "status": "not_started",
+      "verification": [
+        "Dashboard shows 6 asset cards",
+        "Each card shows ticker, price, change%, signal badge, conviction stars"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "signal-generation",
+      "priority": 5,
+      "area": "analysis",
+      "title": "Implement signal generation logic for tracked assets",
+      "user_visible_behavior": "Quant generates buy/hold/sell/watch signals for each ticker",
+      "status": "not_started",
+      "verification": [
+        "API route /api/generate-signals runs without errors",
+        "Signals are stored in Supabase 'signals' table"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "deploy-verification",
+      "priority": 6,
+      "area": "infra",
+      "title": "Deploy to hermes-quant.solanodz.com",
+      "user_visible_behavior": "Dashboard accessible at hermes-quant.solanodz.com",
+      "status": "not_started",
+      "verification": [
+        "Open hermes-quant.solanodz.com",
+        "Verify dashboard loads and shows data"
+      ],
+      "evidence": []
+    }
+  ]
+}

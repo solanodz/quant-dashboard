@@ -1,65 +1,131 @@
-import Image from "next/image";
+import { createClient } from '@supabase/supabase-js'
 
-export default function Home() {
+const supabase = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!
+)
+
+const ASSETS = [
+  { ticker: 'MU', name: 'Micron Technologies', market: 'NASDAQ' },
+  { ticker: 'NVDA', name: 'Nvidia', market: 'NASDAQ' },
+  { ticker: 'MELI', name: 'MercadoLibre', market: 'NASDAQ' },
+  { ticker: 'SPY', name: 'S&P 500 ETF', market: 'NYSE' },
+  { ticker: 'GOOGL', name: 'Alphabet', market: 'NASDAQ' },
+  { ticker: 'MSFT', name: 'Microsoft', market: 'NASDAQ' },
+]
+
+async function getSignalForTicker(ticker: string) {
+  const { data } = await supabase
+    .from('signals')
+    .select('*')
+    .eq('ticker', ticker)
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .single()
+  return data
+}
+
+async function getMarketDataForTicker(ticker: string) {
+  const { data } = await supabase
+    .from('market_data')
+    .select('*')
+    .eq('ticker', ticker)
+    .order('fetched_at', { ascending: false })
+    .limit(1)
+    .single()
+  return data
+}
+
+function SignalBadge({ type }: { type: string }) {
+  const colors: Record<string, string> = {
+    buy: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30',
+    sell: 'bg-red-500/20 text-red-400 border-red-500/30',
+    hold: 'bg-amber-500/20 text-amber-400 border-amber-500/30',
+    watch: 'bg-purple-500/20 text-purple-400 border-purple-500/30',
+  }
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+    <span className={`px-2 py-1 rounded text-xs font-medium border ${colors[type] || colors.hold}`}>
+      {type.toUpperCase()}
+    </span>
+  )
+}
+
+function ConvictionStars({ level }: { level: number }) {
+  return (
+    <div className="flex gap-0.5">
+      {[1, 2, 3, 4, 5].map((n) => (
+        <span key={n} className={`text-sm ${n <= level ? 'text-yellow-400' : 'text-white/20'}`}>★</span>
+      ))}
     </div>
-  );
+  )
+}
+
+export default async function Dashboard() {
+  // Fetch all signals and market data in parallel
+  const signalsData = await Promise.all(ASSETS.map(a => getSignalForTicker(a.ticker)))
+  const marketData = await Promise.all(ASSETS.map(a => getMarketDataForTicker(a.ticker)))
+
+  return (
+    <div className="max-w-7xl mx-auto">
+      <div className="mb-8">
+        <h2 className="text-2xl font-bold text-white mb-2">Market Signals</h2>
+        <p className="text-white/50">Real-time analysis for tracked assets</p>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {ASSETS.map((asset, i) => {
+          const signal = signalsData[i]
+          const data = marketData[i]
+
+          return (
+            <div key={asset.ticker} className="bg-white/5 border border-white/10 rounded-xl p-5 hover:border-white/20 transition-colors">
+              <div className="flex items-start justify-between mb-3">
+                <div>
+                  <h3 className="text-lg font-bold text-white">{asset.ticker}</h3>
+                  <p className="text-sm text-white/40">{asset.name}</p>
+                </div>
+                {signal && <SignalBadge type={signal.signal_type} />}
+              </div>
+
+              {data ? (
+                <div className="space-y-2">
+                  <div className="flex items-baseline gap-2">
+                    <span className="text-2xl font-bold text-white">${Number(data.price).toFixed(2)}</span>
+                    <span className={`text-sm ${Number(data.change_percent) >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
+                      {Number(data.change_percent) >= 0 ? '+' : ''}{Number(data.change_percent).toFixed(2)}%
+                    </span>
+                  </div>
+                  <p className="text-xs text-white/30">Vol: {Number(data.volume).toLocaleString()}</p>
+                </div>
+              ) : (
+                <p className="text-white/30 text-sm">No market data yet</p>
+              )}
+
+              {signal ? (
+                <div className="mt-4 pt-4 border-t border-white/10">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-xs text-white/40">Conviction</span>
+                    <ConvictionStars level={signal.conviction} />
+                  </div>
+                  {signal.thesis && (
+                    <p className="text-sm text-white/60 line-clamp-3">{signal.thesis}</p>
+                  )}
+                </div>
+              ) : (
+                <div className="mt-4 pt-4 border-t border-white/10">
+                  <p className="text-sm text-white/30">No signal generated yet</p>
+                </div>
+              )}
+            </div>
+          )
+        })}
+      </div>
+
+      <div className="mt-8 text-center">
+        <p className="text-white/30 text-sm">
+          Signals update when Quant runs analysis. Last update: {new Date().toLocaleString()}
+        </p>
+      </div>
+    </div>
+  )
 }
