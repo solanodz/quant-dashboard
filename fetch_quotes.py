@@ -68,20 +68,17 @@ def fetch_and_update():
                 print(f"  {asset['ticker']}: No price data available")
                 continue
             
-            # Update market_data table
+            # Update market_data table (price, volume only - no timestamp columns)
             market_record = {
                 "ticker": asset["ticker"],
                 "price": round(price, 2),
                 "change_percent": round(change_pct, 2),
                 "volume": volume,
-                "updated_at": datetime.now(timezone.utc).isoformat(),
             }
             
-            # Upsert to market_data
-            response = supabase.table("market_data").upsert(
-                market_record,
-                on_conflict="ticker"
-            ).execute()
+            # Delete existing and insert new (handles missing unique constraint)
+            supabase.table("market_data").delete().eq("ticker", asset["ticker"]).execute()
+            response = supabase.table("market_data").insert(market_record).execute()
             
             # Generate signal based on price movement
             signal_type = get_signal_type(change_pct)
@@ -106,10 +103,8 @@ def fetch_and_update():
             }
             
             # Upsert signal (replace previous day's signal for this ticker)
-            supabase.table("signals").upsert(
-                signal_record,
-                on_conflict="ticker"
-            ).execute()
+            supabase.table("signals").delete().eq("ticker", asset["ticker"]).execute()
+            supabase.table("signals").insert(signal_record).execute()
             
             print(f"  {asset['ticker']}: ${price:.2f} ({change_pct:+.2f}%) Vol: {volume:,}")
             updated += 1
