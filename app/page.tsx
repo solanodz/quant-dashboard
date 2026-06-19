@@ -1,4 +1,7 @@
+'use client'
+
 import { createClient } from '@supabase/supabase-js'
+import { useEffect, useState } from 'react'
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -14,26 +17,25 @@ const ASSETS = [
   { ticker: 'MSFT', name: 'Microsoft', market: 'NASDAQ' },
 ]
 
-async function getSignalForTicker(ticker: string) {
-  const { data } = await supabase
-    .from('signals')
-    .select('*')
-    .eq('ticker', ticker)
-    .order('created_at', { ascending: false })
-    .limit(1)
-    .single()
-  return data
+type Signal = {
+  ticker: string
+  signal_type: string
+  conviction: number
+  thesis: string
+  created_at: string
 }
 
-async function getMarketDataForTicker(ticker: string) {
-  const { data } = await supabase
-    .from('market_data')
-    .select('*')
-    .eq('ticker', ticker)
-    .order('fetched_at', { ascending: false })
-    .limit(1)
-    .single()
-  return data
+type MarketData = {
+  ticker: string
+  price: number
+  change_percent: number
+  volume: number
+  fetched_at: string
+}
+
+type AssetData = {
+  signal: Signal | null
+  market: MarketData | null
 }
 
 function SignalBadge({ type }: { type: string }) {
@@ -60,10 +62,50 @@ function ConvictionStars({ level }: { level: number }) {
   )
 }
 
-export default async function Dashboard() {
-  // Fetch all signals and market data in parallel
-  const signalsData = await Promise.all(ASSETS.map(a => getSignalForTicker(a.ticker)))
-  const marketData = await Promise.all(ASSETS.map(a => getMarketDataForTicker(a.ticker)))
+export default function Dashboard() {
+  const [assetsData, setAssetsData] = useState<AssetData[]>([])
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    async function fetchData() {
+      const results = await Promise.all(
+        ASSETS.map(async (asset) => {
+          const [signalRes, marketRes] = await Promise.all([
+            supabase
+              .from('signals')
+              .select('ticker, signal_type, conviction, thesis, created_at')
+              .eq('ticker', asset.ticker)
+              .order('created_at', { ascending: false })
+              .limit(1)
+              .single(),
+            supabase
+              .from('market_data')
+              .select('ticker, price, change_percent, volume, fetched_at')
+              .eq('ticker', asset.ticker)
+              .order('fetched_at', { ascending: false })
+              .limit(1)
+              .single(),
+          ])
+          return {
+            signal: signalRes.data as Signal | null,
+            market: marketRes.data as MarketData | null,
+          }
+        })
+      )
+      setAssetsData(results)
+      setLoading(false)
+    }
+    fetchData()
+  }, [])
+
+  const nowArgentina = new Date().toLocaleString('es-AR', {
+    timeZone: 'America/Buenos_Aires',
+    hour: '2-digit',
+    minute: '2-digit',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  })
 
   return (
     <div className="max-w-7xl mx-auto">
@@ -72,58 +114,61 @@ export default async function Dashboard() {
         <p className="text-white/50">Real-time analysis for tracked assets</p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {ASSETS.map((asset, i) => {
-          const signal = signalsData[i]
-          const data = marketData[i]
+      {loading ? (
+        <p className="text-white/50">Loading...</p>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {ASSETS.map((asset, i) => {
+            const { signal, market } = assetsData[i] || { signal: null, market: null }
 
-          return (
-            <div key={asset.ticker} className="bg-white/5 border border-white/10 rounded-xl p-5 hover:border-white/20 transition-colors">
-              <div className="flex items-start justify-between mb-3">
-                <div>
-                  <h3 className="text-lg font-bold text-white">{asset.ticker}</h3>
-                  <p className="text-sm text-white/40">{asset.name}</p>
+            return (
+              <div key={asset.ticker} className="bg-white/5 border border-white/10 rounded-xl p-5 hover:border-white/20 transition-colors">
+                <div className="flex items-start justify-between mb-3">
+                  <div>
+                    <h3 className="text-lg font-bold text-white">{asset.ticker}</h3>
+                    <p className="text-sm text-white/40">{asset.name}</p>
+                  </div>
+                  {signal && <SignalBadge type={signal.signal_type} />}
                 </div>
-                {signal && <SignalBadge type={signal.signal_type} />}
+
+                {market ? (
+                  <div className="space-y-2">
+                    <div className="flex items-baseline gap-2">
+                      <span className="text-2xl font-bold text-white">${Number(market.price).toFixed(2)}</span>
+                      <span className={`text-sm ${Number(market.change_percent) >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
+                        {Number(market.change_percent) >= 0 ? '+' : ''}{Number(market.change_percent).toFixed(2)}%
+                      </span>
+                    </div>
+                    <p className="text-xs text-white/30">Vol: {Number(market.volume).toLocaleString()}</p>
+                  </div>
+                ) : (
+                  <p className="text-white/30 text-sm">No market data yet</p>
+                )}
+
+                {signal ? (
+                  <div className="mt-4 pt-4 border-t border-white/10">
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-xs text-white/40">Conviction</span>
+                      <ConvictionStars level={signal.conviction} />
+                    </div>
+                    {signal.thesis && (
+                      <p className="text-sm text-white/60 line-clamp-3">{signal.thesis}</p>
+                    )}
+                  </div>
+                ) : (
+                  <div className="mt-4 pt-4 border-t border-white/10">
+                    <p className="text-sm text-white/30">No signal generated yet</p>
+                  </div>
+                )}
               </div>
-
-              {data ? (
-                <div className="space-y-2">
-                  <div className="flex items-baseline gap-2">
-                    <span className="text-2xl font-bold text-white">${Number(data.price).toFixed(2)}</span>
-                    <span className={`text-sm ${Number(data.change_percent) >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
-                      {Number(data.change_percent) >= 0 ? '+' : ''}{Number(data.change_percent).toFixed(2)}%
-                    </span>
-                  </div>
-                  <p className="text-xs text-white/30">Vol: {Number(data.volume).toLocaleString()}</p>
-                </div>
-              ) : (
-                <p className="text-white/30 text-sm">No market data yet</p>
-              )}
-
-              {signal ? (
-                <div className="mt-4 pt-4 border-t border-white/10">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs text-white/40">Conviction</span>
-                    <ConvictionStars level={signal.conviction} />
-                  </div>
-                  {signal.thesis && (
-                    <p className="text-sm text-white/60 line-clamp-3">{signal.thesis}</p>
-                  )}
-                </div>
-              ) : (
-                <div className="mt-4 pt-4 border-t border-white/10">
-                  <p className="text-sm text-white/30">No signal generated yet</p>
-                </div>
-              )}
-            </div>
-          )
-        })}
-      </div>
+            )
+          })}
+        </div>
+      )}
 
       <div className="mt-8 text-center">
         <p className="text-white/30 text-sm">
-          Signals update every 5 minutes. Last update: {new Date().toLocaleString('es-AR', { timeZone: 'America/Buenos_Aires', hour: '2-digit', minute: '2-digit' })} (ART)
+          Signals update every 5 minutes. Last update: {nowArgentina} (ART)
         </p>
       </div>
     </div>
